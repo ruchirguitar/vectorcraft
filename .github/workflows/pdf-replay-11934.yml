@@ -1,0 +1,39 @@
+name: PDF corpus replay 11934
+on:
+  push:
+    branches: [verify/pdf-11934-4521df79]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PDF_CORPUS_REQUIRED: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4521df79b50a59df080092934428116388e91158
+          persist-credentials: false
+      - name: Verify reviewed commit and fetch fresh pinned PDFs
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = 4521df79b50a59df080092934428116388e91158
+          test ! -e corpus/pdf
+          cargo xtask corpus --pdf
+          sha256sum corpus/pdf/*.pdf
+          wc -c corpus/pdf/*.pdf
+      - name: Require all four PDF rendering cases
+        shell: bash
+        run: |
+          echo "PDF_CORPUS_REQUIRED=$PDF_CORPUS_REQUIRED"
+          test "$PDF_CORPUS_REQUIRED" = 1
+          log="$RUNNER_TEMP/pdf-tests.log"
+          cargo test -p vectorcraft-engine --test it pdf_corpus:: -- --nocapture --test-threads=1 2>&1 | tee "$log"
+          grep -F 'test result: ok. 4 passed; 0 failed; 0 ignored;' "$log"
+          if grep -F 'skipped: PDF corpus absent' "$log"; then exit 1; fi
