@@ -35,5 +35,6 @@ jobs:
           test "$PDF_CORPUS_REQUIRED" = 1
           log="$RUNNER_TEMP/pdf-tests.log"
           cargo test -p vectorcraft-engine --test it pdf_corpus:: -- --nocapture --test-threads=1 2>&1 | tee "$log"
+          test "$(grep -Ec '^test .*pdf_corpus::.* \.\.\. ok$' "$log")" = 4
           grep -F 'test result: ok. 4 passed; 0 failed; 0 ignored;' "$log"
           if grep -F 'skipped: PDF corpus absent' "$log"; then exit 1; fi
